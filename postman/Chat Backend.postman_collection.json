@@ -1,0 +1,400 @@
+{
+  "info": {
+    "_postman_id": "d02c1934-d612-452a-8bab-7b67be2abfb9",
+    "name": "Chat Backend Demo",
+    "description": "Demonstrates the one-to-one chat REST API. PostgreSQL/Prisma stores users, chats, and memberships; Firestore stores messages, read receipts, and last-seen data. Create users in Prisma Studio first. Run requests in order. The create-chat endpoint returns the existing chat when the same user pair already has one.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Check API health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        },
+        "description": "Confirms the Express API is running."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('API is healthy', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().status).to.eql('ok');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "2. Create or get one-to-one chat",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userAId\": \"{{userAId}}\",\n  \"userBId\": \"{{userBId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/chat/create",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "chat",
+            "create"
+          ]
+        },
+        "description": "Creates a chat for two existing users and adds both as members. If this pair already has a chat, returns that chat instead."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Chat was created or found', function () {",
+              "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.chatId).to.be.a('string');",
+              "  pm.collectionVariables.set('chatId', data.chatId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "3. Send message from user A",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderId\": \"{{userAId}}\",\n  \"text\": \"Hello! This is my chat API demo.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/chat/{{chatId}}/message/send",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "chat",
+            "{{chatId}}",
+            "message",
+            "send"
+          ]
+        },
+        "description": "Saves a message to the chat's Firestore messages collection. Only chat members can send messages."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('User A message was saved', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.id).to.be.a('string');",
+              "  pm.collectionVariables.set('messageId', data.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "4. Reply from user B",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderId\": \"{{userBId}}\",\n  \"text\": \"Hi! I received your message.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/chat/{{chatId}}/message/send",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "chat",
+            "{{chatId}}",
+            "message",
+            "send"
+          ]
+        },
+        "description": "Sends a reply as the second chat member."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('User B reply was saved', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.id).to.be.a('string');",
+              "  pm.collectionVariables.set('replyMessageId', data.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "5. Get chat messages",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/chat/{{chatId}}/messages?limit=50",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "chat",
+            "{{chatId}}",
+            "messages"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "50"
+            }
+          ]
+        },
+        "description": "Returns up to 50 messages in chronological order."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Both demo messages are in the chat', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const ids = pm.response.json().messages.map(function (message) { return message.id; });",
+              "  pm.expect(ids).to.include(pm.collectionVariables.get('messageId'));",
+              "  pm.expect(ids).to.include(pm.collectionVariables.get('replyMessageId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "6. Mark user B reply as read by user A",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": \"{{userAId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/chat/{{chatId}}/message/{{replyMessageId}}/read",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "chat",
+            "{{chatId}}",
+            "message",
+            "{{replyMessageId}}",
+            "read"
+          ]
+        },
+        "description": "Creates a read receipt for user A on user B's reply in Firestore."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Read receipt was recorded', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().read).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "7. Update user A last-seen position",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": \"{{userAId}}\",\n  \"messageId\": \"{{replyMessageId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/chat/{{chatId}}/lastseen",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "chat",
+            "{{chatId}}",
+            "lastseen"
+          ]
+        },
+        "description": "Stores the latest message user A has seen for this chat."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Last-seen position was updated', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.userId).to.eql(pm.collectionVariables.get('userAId'));",
+              "  pm.expect(data.messageId).to.eql(pm.collectionVariables.get('replyMessageId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "8. List user A chats and members",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/user/{{userAId}}/chats",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "user",
+            "{{userAId}}",
+            "chats"
+          ]
+        },
+        "description": "Lists chats for user A. Each chat includes its ID, creation time, and member IDs."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Chat and both members are listed', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const chats = pm.response.json().chats;",
+              "  const chat = chats.find(function (item) { return item.id === pm.collectionVariables.get('chatId'); });",
+              "  pm.expect(chat).to.exist;",
+              "  const memberIds = chat.members.map(function (member) { return member.userId; });",
+              "  pm.expect(memberIds).to.include(pm.collectionVariables.get('userAId'));",
+              "  pm.expect(memberIds).to.include(pm.collectionVariables.get('userBId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "userAId",
+      "value": "7e1105d2-874d-4f96-89bf-8d0bfd20b247"
+    },
+    {
+      "key": "userBId",
+      "value": "05e807bd-c556-4c29-a6d7-7d9284638c3d"
+    },
+    {
+      "key": "chatId",
+      "value": ""
+    },
+    {
+      "key": "messageId",
+      "value": ""
+    },
+    {
+      "key": "replyMessageId",
+      "value": ""
+    }
+  ]
+}
